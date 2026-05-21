@@ -1,0 +1,56 @@
+[
+  {
+    "id": "NC-01",
+    "type": "EMS",
+    "category": "Minor NC",
+    "risk_level": "Medium",
+    "department": "Warehouse",
+    "clauses": [
+      "ISO 14001:2015 8.2"
+    ],
+    "evidence": "Acid spill from battery charging area with no spill kit available; worker confirmed it was there for 24 hours.",
+    "justification": "Emergency preparedness requires available resources to prevent environmental impact. Lack of spill response tools is a failure in operational control.",
+    "proposed_action": "Procure and install a chemical spill kit in the charging area and train personnel on spill response procedures."
+  },
+  {
+    "id": "NC-02",
+    "type": "QMS",
+    "category": "Major NC",
+    "risk_level": "High",
+    "department": "Production",
+    "clauses": [
+      "ISO 9001:2015 7.1.5.1"
+    ],
+    "evidence": "Torque wrench TW-50 in use without calibration sticker; operator unaware of calibration status.",
+    "justification": "Monitoring and measuring resources must be verified or calibrated. Using unverified tools for assembly creates a high risk of product failure.",
+    "proposed_action": "Immediately remove TW-50 from service for calibration and implement a digital log to track calibration dates for all tools."
+  },
+  {
+    "id": "NC-03",
+    "type": "IMS",
+    "category": "Minor NC",
+    "risk_level": "Medium",
+    "department": "Human Resources",
+    "clauses": [
+      "ISO 9001:2015 7.2",
+      "ISO 14001:2015 7.2"
+    ],
+    "evidence": "New hire (Kostas) operating heavy press for one month without recorded safety or environmental induction training.",
+    "justification": "The organization must ensure persons are competent based on education or training. Operating heavy machinery without documented competence is a breach of safety and quality requirements.",
+    "proposed_action": "Suspend operator from heavy machinery until induction training is completed and documented. Audit all recent hires for training gaps."
+  },
+  {
+    "id": "OFI-04",
+    "type": "IMS",
+    "category": "OFI",
+    "risk_level": "Low",
+    "department": "Management",
+    "clauses": [
+      "ISO 9001:2015 9.3",
+      "ISO 14001:2015 9.3"
+    ],
+    "evidence": "Management Review minutes from March 2026 lack formal signatures/approval from Top Management.",
+    "justification": "While the review occurred, documented information must be properly approved to ensure accountability as per clause 7.5.3.",
+    "proposed_action": "Establish a digital approval workflow or a signing protocol for all management review outputs to ensure formal endorsement."
+  }
+]

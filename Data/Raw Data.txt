@@ -1,0 +1,28 @@
+Date: May 15, 2026
+Auditee: Production Manager and Quality Lead
+
+09:00 - Walkthrough: Machining Floor
+
+    Station 1: Observed a CNC operator checking parts. The digital caliper being used (Serial #QC-202) has a calibration sticker that says "Next Due: April 2026." The operator said, "It’s only a few weeks late, and I checked it against a master block this morning, so it's fine."
+
+    Station 2: Found a stack of 15 metal brackets in a red bin. The bin has no label. The operator says they are "probably scrap" because the holes were drilled 2mm off-center, but he hasn't had time to write the "Hold" tag yet. They are sitting right next to the "Finished Goods" pallet.
+
+    Station 3: Checked the "Coolant Mix Procedure" (Doc #PROC-ENG-05). The hard copy at the station is Revision 1 (2018). I checked the cloud-based document system on my tablet, and Revision 4 (2024) is the current version. Revision 4 requires a 10% concentration; the old Rev 1 allows 5%.
+
+11:30 - Warehouse & Shipping
+
+    Chemical Storage: Observed three containers of industrial adhesive. The labels are in a foreign language with no English translation available. The warehouse lead doesn't know the shelf-life or storage temperature requirements, but says "we just keep the room at 20°C anyway."
+
+    Customer Returns: Saw a pallet of returned pumps from a major client (received 3 months ago). The "Quality Action" form is blank. When asked, the Quality Lead said, "We haven't investigated those yet because we've been focused on hitting this month's shipping targets."
+
+14:00 - HR & Training Records
+
+    New Hire: Reviewed the file for "Alex," a new Quality Inspector hired in January 2026. The job description requires a "Certificate in Metrology." Alex's file contains a resume but no copy of the certificate. The HR manager said, "He told us he has it, we just haven't chased the paperwork yet."
+
+    Training Matrix: The matrix shows that "Safety Training" is mandatory every 12 months. Five out of twenty employees on the floor are showing as "Overdue" by 4 to 6 months.
+
+15:30 - Management Review & Internal Audit
+
+    Internal Audit: The internal audit report from March 2026 shows "100% Compliance." However, during my walkthrough today, I found three document control issues and one calibration issue. I asked the internal auditor how they checked these; they replied, "We mostly just asked the managers if things were up to date."
+
+    Objectives: The Quality Objective for 2026 is "Zero Customer Complaints." The log shows 4 complaints in April. When I asked about the "Action Plan" to address the trend, the manager said, "We'll talk about it at the end of the year."
