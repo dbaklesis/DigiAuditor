@@ -131,6 +131,51 @@ const INITIAL_MOCK_FINDINGS = [
   },
 ]
 
+// Helper functions for IndexedDB to persist FileSystemDirectoryHandle
+const getSavedDirectoryHandle = async () => {
+  return new Promise((resolve) => {
+    const request = indexedDB.open("DigiAuditorDB", 1)
+    request.onupgradeneeded = (e) => {
+      e.target.result.createObjectStore("handles")
+    }
+    request.onsuccess = (e) => {
+      const db = e.target.result
+      try {
+        const transaction = db.transaction("handles", "readonly")
+        const store = transaction.objectStore("handles")
+        const getReq = store.get("dataFolder")
+        getReq.onsuccess = () => resolve(getReq.result || null)
+        getReq.onerror = () => resolve(null)
+      } catch (err) {
+        resolve(null)
+      }
+    }
+    request.onerror = () => resolve(null)
+  })
+}
+
+const saveDirectoryHandle = async (handle) => {
+  return new Promise((resolve) => {
+    const request = indexedDB.open("DigiAuditorDB", 1)
+    request.onupgradeneeded = (e) => {
+      e.target.result.createObjectStore("handles")
+    }
+    request.onsuccess = (e) => {
+      const db = e.target.result
+      try {
+        const transaction = db.transaction("handles", "readwrite")
+        const store = transaction.objectStore("handles")
+        store.put(handle, "dataFolder")
+        transaction.oncomplete = () => resolve(true)
+        transaction.onerror = () => resolve(false)
+      } catch (err) {
+        resolve(false)
+      }
+    }
+    request.onerror = () => resolve(false)
+  })
+}
+
 export default function App() {
   // --- STATE ---
   const [selectedStandard, setSelectedStandard] = useState(
@@ -447,6 +492,109 @@ export default function App() {
     })
   }
 
+  // File picker starting in the Data directory if supported
+  const handleUploadClick = async () => {
+    try {
+      if (window.showOpenFilePicker) {
+        let dirHandle = await getSavedDirectoryHandle()
+
+        if (!dirHandle) {
+          try {
+            dirHandle = await window.showDirectoryPicker()
+            if (dirHandle) {
+              await saveDirectoryHandle(dirHandle)
+            }
+          } catch (e) {
+            console.warn("User cancelled folder picker or it failed", e)
+          }
+        }
+
+        const pickerOpts = {
+          multiple: true,
+          types: [
+            {
+              description: "Audit Notes & Data",
+              accept: {
+                "text/plain": [".txt", ".md"],
+                "application/json": [".json"],
+                "text/csv": [".csv"],
+                "application/vnd.openxmlformats-officedocument.wordprocessingml.document": [".docx"],
+              },
+            },
+          ],
+        }
+
+        if (dirHandle) {
+          pickerOpts.startIn = dirHandle
+        }
+
+        const fileHandles = await window.showOpenFilePicker(pickerOpts)
+        const loadedFiles = []
+
+        for (const fileHandle of fileHandles) {
+          const file = await fileHandle.getFile()
+          const isDocx = file.name.endsWith(".docx")
+
+          const content = await new Promise((resolve, reject) => {
+            const reader = new FileReader()
+            reader.onload = (event) => resolve(event.target.result)
+            reader.onerror = (err) => reject(err)
+            if (isDocx) {
+              reader.readAsArrayBuffer(file)
+            } else {
+              reader.readAsText(file)
+            }
+          })
+
+          if (isDocx) {
+            if (window.mammoth) {
+              try {
+                const result = await window.mammoth.extractRawText({ arrayBuffer: content })
+                loadedFiles.push({
+                  name: file.name,
+                  size: `${(file.size / 1024).toFixed(1)} KB`,
+                  content: result.value,
+                })
+                showToast(`Loaded DOCX file: ${file.name}`)
+              } catch (err) {
+                showToast(`Failed to parse DOCX file: ${file.name}`, "error")
+              }
+            } else {
+              showToast("Word document parsing library is loading. Please try again.", "error")
+            }
+          } else {
+            loadedFiles.push({
+              name: file.name,
+              size: `${(file.size / 1024).toFixed(1)} KB`,
+              content: content,
+            })
+            showToast(`Loaded file: ${file.name}`)
+          }
+        }
+
+        if (loadedFiles.length > 0) {
+          setUploadedFiles((prev) => {
+            const updated = [...prev, ...loadedFiles]
+            const compiled = updated
+              .map((f) => `--- FILE: ${f.name} ---\n${f.content}`)
+              .join("\n\n")
+            setNotesText(compiled)
+            return updated
+          })
+        }
+        return
+      }
+    } catch (err) {
+      console.warn("File picker error or user cancel:", err)
+      if (err.name === "AbortError") {
+        return
+      }
+    }
+
+    // Fallback
+    document.getElementById("notes-file-input").click()
+  }
+
   // Dynamic Prompt File Upload Handler
   const handlePromptUpload = (e) => {
     const file = e.target.files[0]
@@ -463,10 +611,20 @@ export default function App() {
   }
 
   // Save Gemini Key
-  const handleSaveGeminiKey = (key) => {
+  const handleSaveGeminiKey = async (key) => {
     setGeminiKey(key)
     localStorage.setItem("digiauditor_gemini_key", key)
-    showToast("Gemini API Key saved securely local")
+    try {
+      await fetch("/api/config", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ geminiKey: key }),
+      })
+      showToast("Gemini API Key saved to .env & localStorage")
+    } catch (err) {
+      console.error("Failed to save config to .env:", err)
+      showToast("Gemini API Key saved locally, but failed to write to .env", "warning")
+    }
   }
 
   // Clear Uploaded Files
@@ -497,35 +655,22 @@ export default function App() {
 
     try {
       if (aiProvider === "gemini") {
-        if (!geminiKey) {
-          throw new Error(
-            "Gemini API Key is missing. Please open settings and add your API key.",
-          )
-        }
-
-        addLog("Connecting to Gemini AI Gateway...")
+        addLog("Connecting to Secure Gemini AI Proxy...")
         addLog(
           `Analyzing notes against ${selectedStandard.toUpperCase()} checklist...`,
         )
 
-        const requestBody = {
-          contents: [
-            {
-              parts: [
-                {
-                  text: `${promptText}\n\nAUDIT NOTES TO ANALYZE:\n${notesText}`,
-                },
-              ],
-            },
-          ],
-        }
-
         const response = await fetch(
-          `https://generativelanguage.googleapis.com/v1beta/models/${geminiModel}:generateContent?key=${geminiKey}`,
+          `/api/audit`,
           {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(requestBody),
+            body: JSON.stringify({
+              promptText,
+              notesText,
+              geminiModel,
+              geminiKey
+            }),
           },
         )
 
@@ -754,6 +899,55 @@ export default function App() {
     updateFindingsState([newFinding, ...findings])
     setEditingFinding(newFinding) // Open modal editor immediately
     showToast("Blank manual finding created!", "info")
+  }
+
+  // Reset all application state and settings to default startup state
+  const resetApp = () => {
+    if (
+      confirm(
+        "Are you sure you want to reset the app to its initial startup state? This will clear all settings, notes, and findings.",
+      )
+    ) {
+      // Clear localStorage
+      const keysToClear = [
+        "digiauditor_selected_standard",
+        "digiauditor_custom_prompts",
+        "digiauditor_prompt_text",
+        "digiauditor_uploaded_prompt_name",
+        "digiauditor_uploaded_files",
+        "digiauditor_notes_text",
+        "digiauditor_ai_provider",
+        "digiauditor_gemini_key",
+        "digiauditor_gemini_model",
+        "digiauditor_ollama_url",
+        "digiauditor_ollama_model",
+        "digiauditor_findings",
+      ]
+      keysToClear.forEach((key) => localStorage.removeItem(key))
+
+      // Reset state
+      setSelectedStandard("iso9001")
+      setCustomPrompts(DEFAULT_PROMPTS)
+      setPromptText(DEFAULT_PROMPTS["iso9001"])
+      setUploadedPromptName("")
+      setUploadedFiles([])
+      setNotesText("")
+      setAiProvider("mock")
+      setGeminiKey("")
+      setGeminiModel("gemini-3-flash")
+      setOllamaUrl("http://localhost:11434")
+      setOllamaModel("llama3")
+      setShowSettings(false)
+      setFindings([])
+      setFilterType("All")
+      setFilterSearch("")
+      setEditingFinding(null)
+      setIsProcessing(false)
+      setProcessingLogs([])
+      setShowPromptEditor(false)
+
+      showToast("Application has been reset to startup state.", "info")
+    }
   }
 
   // --- EXPORTS ---
@@ -1163,6 +1357,7 @@ export default function App() {
             </div>
 
             {/* Gemini settings */}
+            {/* Gemini settings */}
             {aiProvider === "gemini" && (
               <div className="animate-fade-in">
                 <label
@@ -1174,7 +1369,7 @@ export default function App() {
                     fontWeight: 600,
                   }}
                 >
-                  Gemini API Key
+                  Gemini API Key (Optional if set in .env)
                 </label>
                 <input
                   type="password"
@@ -1212,32 +1407,6 @@ export default function App() {
                     Gemini 1.5 Pro (Legacy)
                   </option>
                 </select>
-                <div
-                  style={{
-                    marginTop: "8px",
-                    fontSize: "0.75rem",
-                    display: "flex",
-                    gap: "5px",
-                  }}
-                >
-                  <span style={{ color: "var(--text-muted)" }}>
-                    Don't have a key?
-                  </span>
-                  <a
-                    href="https://aistudio.google.com/"
-                    target="_blank"
-                    rel="noreferrer"
-                    style={{
-                      color: "var(--primary)",
-                      textDecoration: "none",
-                      display: "flex",
-                      alignItems: "center",
-                      gap: "2px",
-                    }}
-                  >
-                    Get one free at AI Studio <ExternalLink size={10} />
-                  </a>
-                </div>
               </div>
             )}
 
@@ -1607,9 +1776,7 @@ export default function App() {
                 const mockEvent = { target: { files: droppedFiles } }
                 handleFileUpload(mockEvent)
               }}
-              onClick={() =>
-                document.getElementById("notes-file-input").click()
-              }
+              onClick={handleUploadClick}
             >
               <Upload
                 size={32}
@@ -2001,6 +2168,37 @@ export default function App() {
                   flexWrap: "wrap",
                 }}
               >
+                {/* Reset App Button */}
+                <button
+                  onClick={resetApp}
+                  style={{
+                    background: "rgba(239, 68, 68, 0.1)",
+                    color: "var(--danger)",
+                    padding: "8px 12px",
+                    borderRadius: "var(--radius-sm)",
+                    fontSize: "0.85rem",
+                    display: "flex",
+                    alignItems: "center",
+                    gap: "4px",
+                    border: "1px solid rgba(239, 68, 68, 0.2)",
+                    transition: "var(--transition-smooth)",
+                  }}
+                  onMouseEnter={(e) => {
+                    e.currentTarget.style.background = "var(--danger)"
+                    e.currentTarget.style.color = "#fff"
+                    e.currentTarget.style.boxShadow =
+                      "0 0 10px rgba(239, 68, 68, 0.4)"
+                  }}
+                  onMouseLeave={(e) => {
+                    e.currentTarget.style.background = "rgba(239, 68, 68, 0.1)"
+                    e.currentTarget.style.color = "var(--danger)"
+                    e.currentTarget.style.boxShadow = "none"
+                  }}
+                  title="Reset application to startup state"
+                >
+                  <RefreshCw size={14} /> Reset
+                </button>
+
                 {/* Search */}
                 <input
                   type="text"
