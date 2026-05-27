@@ -644,6 +644,20 @@ export default function App() {
       return
     }
 
+    // Capture the current notes before clearing
+    const notesToAnalyze = notesText
+
+    // Reset application data state immediately if there are findings from a previous run
+    if (findings.length > 0) {
+      setUploadedFiles([])
+      setNotesText("")
+      updateFindingsState([])
+
+      // Remove persisted data from localStorage (excluding configurations/settings)
+      localStorage.removeItem("digiauditor_uploaded_files")
+      localStorage.removeItem("digiauditor_notes_text")
+    }
+
     setIsProcessing(true)
     setProcessingLogs([
       "Initializing DigiAuditor engine...",
@@ -667,7 +681,7 @@ export default function App() {
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
               promptText,
-              notesText,
+              notesText: notesToAnalyze,
               geminiModel,
               geminiKey
             }),
@@ -705,7 +719,7 @@ export default function App() {
               { role: "system", content: promptText },
               {
                 role: "user",
-                content: `Here are the audit notes to analyze:\n\n${notesText}`,
+                content: `Here are the audit notes to analyze:\n\n${notesToAnalyze}`,
               },
             ],
             stream: false,
@@ -751,7 +765,7 @@ export default function App() {
                 ? "6.1.2 Environmental aspects"
                 : "8.5 Production and service provision",
             type: "Minor Non-Conformity",
-            evidence: `Found in upload notes: "${notesText.substring(0, 120)}..."`,
+            evidence: `Found in upload notes: "${notesToAnalyze.substring(0, 120)}..."`,
             finding:
               "Based on uploaded notes, organization has gaps in document control/procedure updates for operational tracking.",
             recommendation:
@@ -781,8 +795,8 @@ export default function App() {
           },
         ]
 
-        updateFindingsState([...demoFindings, ...findings])
-        showToast("Audit complete! Mock findings appended to the table.")
+        updateFindingsState(demoFindings)
+        showToast("Audit complete! Mock findings loaded to the table.")
       }
     } catch (err) {
       console.error(err)
@@ -823,10 +837,10 @@ export default function App() {
         status: "Drafted",
       }))
 
-      updateFindingsState([...processed, ...findings])
+      updateFindingsState(processed)
       addLog(`Successfully extracted ${processed.length} audit findings!`)
       showToast(
-        `Audit processed successfully! Added ${processed.length} findings.`,
+        `Audit processed successfully! Loaded ${processed.length} findings.`,
       )
     } catch (e) {
       addLog(
@@ -1148,35 +1162,6 @@ export default function App() {
         </div>
 
         <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
-          {/* Quick Stats Summary */}
-          <div
-            className="no-print"
-            style={{
-              display: "flex",
-              gap: "15px",
-              marginRight: "15px",
-              borderRight: "1px solid var(--border-color)",
-              paddingRight: "20px",
-            }}
-          >
-            <span
-              style={{ fontSize: "0.85rem", color: "var(--text-secondary)" }}
-            >
-              Total:{" "}
-              <strong style={{ color: "var(--text-primary)" }}>
-                {stats.total}
-              </strong>
-            </span>
-            <span style={{ fontSize: "0.85rem", color: "var(--danger)" }}>
-              Majors:{" "}
-              <strong style={{ color: "var(--danger)" }}>{stats.major}</strong>
-            </span>
-            <span style={{ fontSize: "0.85rem", color: "var(--warning)" }}>
-              Minors:{" "}
-              <strong style={{ color: "var(--warning)" }}>{stats.minor}</strong>
-            </span>
-          </div>
-
           {/* Standard Target Selector */}
           <div
             style={{
@@ -2008,30 +1993,30 @@ export default function App() {
             style={{
               display: "grid",
               gridTemplateColumns: "repeat(auto-fit, minmax(130px, 1fr))",
-              gap: "12px",
+              gap: "8px",
             }}
           >
             <div
               className="glass-card"
               style={{
-                padding: "16px",
+                padding: "8px 12px",
                 display: "flex",
                 flexDirection: "column",
-                gap: "4px",
+                gap: "2px",
                 background: "rgba(99, 102, 241, 0.05)",
               }}
             >
               <span
-                style={{ fontSize: "0.75rem", color: "var(--text-secondary)" }}
+                style={{ fontSize: "0.7rem", color: "var(--text-secondary)" }}
               >
                 Findings
               </span>
               <strong
-                style={{ fontSize: "1.6rem", color: "var(--text-primary)" }}
+                style={{ fontSize: "1.1rem", color: "var(--text-primary)" }}
               >
                 {stats.total}
               </strong>
-              <span style={{ fontSize: "0.7rem", color: "var(--text-muted)" }}>
+              <span style={{ fontSize: "0.65rem", color: "var(--text-muted)" }}>
                 {stats.confirmed} Confirmed
               </span>
             </div>
@@ -2039,21 +2024,21 @@ export default function App() {
             <div
               className="glass-card"
               style={{
-                padding: "16px",
+                padding: "8px 12px",
                 display: "flex",
                 flexDirection: "column",
-                gap: "4px",
+                gap: "2px",
                 background: "rgba(239, 68, 68, 0.05)",
-                borderLeft: "3px solid var(--danger)",
+                borderLeft: "2px solid var(--danger)",
               }}
             >
-              <span style={{ fontSize: "0.75rem", color: "var(--danger)" }}>
+              <span style={{ fontSize: "0.7rem", color: "var(--danger)" }}>
                 Major NC
               </span>
-              <strong style={{ fontSize: "1.6rem", color: "var(--danger)" }}>
+              <strong style={{ fontSize: "1.1rem", color: "var(--danger)" }}>
                 {stats.major}
               </strong>
-              <span style={{ fontSize: "0.7rem", color: "var(--text-muted)" }}>
+              <span style={{ fontSize: "0.65rem", color: "var(--text-muted)" }}>
                 Critical Gaps
               </span>
             </div>
@@ -2061,21 +2046,21 @@ export default function App() {
             <div
               className="glass-card"
               style={{
-                padding: "16px",
+                padding: "8px 12px",
                 display: "flex",
                 flexDirection: "column",
-                gap: "4px",
+                gap: "2px",
                 background: "rgba(245, 158, 11, 0.05)",
-                borderLeft: "3px solid var(--warning)",
+                borderLeft: "2px solid var(--warning)",
               }}
             >
-              <span style={{ fontSize: "0.75rem", color: "var(--warning)" }}>
+              <span style={{ fontSize: "0.7rem", color: "var(--warning)" }}>
                 Minor NC
               </span>
-              <strong style={{ fontSize: "1.6rem", color: "var(--warning)" }}>
+              <strong style={{ fontSize: "1.1rem", color: "var(--warning)" }}>
                 {stats.minor}
               </strong>
-              <span style={{ fontSize: "0.7rem", color: "var(--text-muted)" }}>
+              <span style={{ fontSize: "0.65rem", color: "var(--text-muted)" }}>
                 Mild Gaps
               </span>
             </div>
@@ -2083,19 +2068,19 @@ export default function App() {
             <div
               className="glass-card"
               style={{
-                padding: "16px",
+                padding: "8px 12px",
                 display: "flex",
                 flexDirection: "column",
-                gap: "4px",
+                gap: "2px",
                 background: "rgba(59, 130, 246, 0.05)",
-                borderLeft: "3px solid #3b82f6",
+                borderLeft: "2px solid #3b82f6",
               }}
             >
-              <span style={{ fontSize: "0.75rem", color: "#3b82f6" }}>OFI</span>
-              <strong style={{ fontSize: "1.6rem", color: "#3b82f6" }}>
+              <span style={{ fontSize: "0.7rem", color: "#3b82f6" }}>OFI</span>
+              <strong style={{ fontSize: "1.1rem", color: "#3b82f6" }}>
                 {stats.ofi}
               </strong>
-              <span style={{ fontSize: "0.7rem", color: "var(--text-muted)" }}>
+              <span style={{ fontSize: "0.65rem", color: "var(--text-muted)" }}>
                 Opportunities
               </span>
             </div>
@@ -2103,21 +2088,21 @@ export default function App() {
             <div
               className="glass-card"
               style={{
-                padding: "16px",
+                padding: "8px 12px",
                 display: "flex",
                 flexDirection: "column",
-                gap: "4px",
+                gap: "2px",
                 background: "rgba(16, 185, 129, 0.05)",
-                borderLeft: "3px solid var(--success)",
+                borderLeft: "2px solid var(--success)",
               }}
             >
-              <span style={{ fontSize: "0.75rem", color: "var(--success)" }}>
+              <span style={{ fontSize: "0.7rem", color: "var(--success)" }}>
                 Conformities
               </span>
-              <strong style={{ fontSize: "1.6rem", color: "var(--success)" }}>
+              <strong style={{ fontSize: "1.1rem", color: "var(--success)" }}>
                 {stats.conformity}
               </strong>
-              <span style={{ fontSize: "0.7rem", color: "var(--text-muted)" }}>
+              <span style={{ fontSize: "0.65rem", color: "var(--text-muted)" }}>
                 Good Practices
               </span>
             </div>
@@ -2422,8 +2407,8 @@ export default function App() {
                               minHeight: "28px",
                             }}
                             onMouseEnter={(e) =>
-                              (e.currentTarget.style.background =
-                                "rgba(255,255,255,0.05)")
+                            (e.currentTarget.style.background =
+                              "rgba(255,255,255,0.05)")
                             }
                             onMouseLeave={(e) =>
                               (e.currentTarget.style.background = "transparent")
@@ -2450,7 +2435,7 @@ export default function App() {
                                   : finding.type === "Minor Non-Conformity"
                                     ? "rgba(245, 158, 11, 0.15)"
                                     : finding.type ===
-                                        "Opportunity for Improvement"
+                                      "Opportunity for Improvement"
                                       ? "rgba(59, 130, 246, 0.15)"
                                       : "rgba(16, 185, 129, 0.15)",
                               color:
@@ -2459,7 +2444,7 @@ export default function App() {
                                   : finding.type === "Minor Non-Conformity"
                                     ? "var(--warning)"
                                     : finding.type ===
-                                        "Opportunity for Improvement"
+                                      "Opportunity for Improvement"
                                       ? "#60a5fa"
                                       : "var(--success)",
                               border: "1px solid currentColor",
